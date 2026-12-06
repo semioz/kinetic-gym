@@ -2,6 +2,9 @@
 
 Coding agents write their own controllers for robots from RGB cameras and sensors while MuJoCo keeps running in real time. The simulator's verdict is the reward: 1 for success, 0 for failure. No perception modules, motion skills or reference policies are supplied.
 
+<img width="1655" height="920" alt="ss 2026-12-06 at 17 22 16" src="https://github.com/user-attachments/assets/f591ebe6-c458-4a2f-9b05-f8ad47105b0a" />
+
+
 Task families are built by agents in Workshop and accepted level by level by a model-free owner gate. The published release has five families with eight levels each, on Hugging Face at [`semioz/kinetic-gym-tasks`](https://huggingface.co/datasets/semioz/kinetic-gym-tasks).
 
 Blog posts: [KineticGym](https://semioz.com/blog/kinetic-gym/) (results) and [Workshop](https://semioz.com/blog/kinetic-gym-workshop/) (how the families are built).
