@@ -4,6 +4,8 @@ Coding agents write their own controllers for robots from RGB cameras and sensor
 
 Task families are built by agents in Workshop and accepted level by level by a model-free owner gate. The published release has five families with eight levels each, on Hugging Face at [`semioz/kinetic-gym-tasks`](https://huggingface.co/datasets/semioz/kinetic-gym-tasks).
 
+Blog posts: [KineticGym](https://semioz.com/blog/kinetic-gym/) (results) and [Workshop](https://semioz.com/blog/kinetic-gym-workshop/) (how the families are built).
+
 ![Kinetic Gym architecture](assets/kinetic-gym-workshop-architecture.png)
 
 ## Evaluate
