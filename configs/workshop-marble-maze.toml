@@ -39,12 +39,12 @@ model = "anthropic/claude-sonnet-5.5"
 reasoning_effort = "high"
 max_tokens = 32768
 
-# Claude roles use the Anthropic messages dialect: through Workshop's proxy only it sends prompt-cache markers.
+# Claude roles use the Anthropic Messages API: through Workshop's proxy only it sends prompt-cache markers.
 # Not autonomous: without a gate command, Prime Agent's autonomous loop never ends a phase on its own.
 [agent.harness]
 id = "prime-agent"
 autonomous = false
-dialect = "anthropic_messages"
+api = "anthropic-messages"
 
 [agent.timeout]
 setup = 900
@@ -70,6 +70,7 @@ max_tokens = 65536
 [roles.adversary.harness]
 id = "prime-agent"
 autonomous = false
+api = "openai-completions"
 
 # Leaves the gate and Inspector time within timeout_s; the prompt states this budget.
 [roles.adversary.timeout]

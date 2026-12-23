@@ -17,6 +17,7 @@ max_total_tokens = 150000
 
 [agent.harness]
 id = "prime-agent"
+api = "openai-completions"
 
 [agent.runtime]
 type = "prime"

@@ -27,6 +27,8 @@ AGENT_USER = "solver"
 WORKDIR = "/app"
 ADMIN = ["python", "/srv/family_service.py", "admin"]
 AGENT_FILES = {"robot.py": "robot.py", "run_controller.py": "controller.py"}
+PROGRESS = Path(__file__).parent / "progress"
+"""progress(episode, memory) of each published family, as <family>.py; training-only partial credit."""
 
 
 class Budget(BaseModel):
@@ -78,6 +80,8 @@ class HubRelease(BaseModel):
     revision: str = Field(pattern=r"^[0-9a-f]{40}$")
     """Dataset commit; a branch or tag would let the tasks change under a run."""
     repo: str = REPO
+    families: list[str] = Field(default_factory=list)
+    """Published families to load, e.g. ["conveyor"]; empty loads every family."""
 
 
 class WorkshopTasksetConfig(vf.TasksetConfig):
@@ -114,7 +118,8 @@ class WorkshopTasksetConfig(vf.TasksetConfig):
     progress: Path | None = None
     """Owner file defining progress(episode, memory) -> 0..1 for this family; it stays outside the candidate."""
     partial_credit: float = Field(default=0.0, ge=0, lt=1)
-    """Reward of a failed episode is partial_credit * progress: a training signal only, never for benchmark numbers."""
+    """Reward of a failed episode is partial_credit * progress: a training signal only, never for benchmark numbers.
+    Published families take their progress from PROGRESS."""
 
     @model_validator(mode="after")
     def one_source(self):
@@ -352,10 +357,29 @@ class WorkshopTaskset(vf.Taskset[WorkshopTask, WorkshopTasksetConfig]):
 
     def published(self, release: HubRelease) -> list[WorkshopTask]:
         root, published = download(release.revision, release.repo)
+        families = [family for family in published.families if family.family in (release.families or [family.family])]
+        unknown = set(release.families) - {family.family for family in families}
+        if unknown:
+            raise ValueError(f"Release {release.revision} has no families {sorted(unknown)}")
+        progress = {}
+        if self.config.partial_credit:
+            progress = {family.family: PROGRESS / f"{family.family}.py" for family in families}
+        missing = sorted(name for name, path in progress.items() if not path.is_file())
+        if missing:
+            raise ValueError(f"partial_credit needs a progress function for {missing} in {PROGRESS}")
         first_seed = SEED_SPLITS[self.config.split][0]
         return [
-            self.task(family.spec, family.module, family.candidate(root), level, seed, seed - first_seed, family.public)
-            for family in published.families
+            self.task(
+                family.spec,
+                family.module,
+                family.candidate(root),
+                level,
+                seed,
+                seed - first_seed,
+                family.public,
+                progress.get(family.family),
+            )
+            for family in families
             for level in family.levels
             if not self.config.levels or level in self.config.levels
             for seed in range(first_seed, first_seed + self.config.seeds_per_level)
@@ -379,13 +403,21 @@ class WorkshopTaskset(vf.Taskset[WorkshopTask, WorkshopTasksetConfig]):
         manifest = FamilyManifest.model_validate_json((candidate / "manifest.json").read_text())
         spec, first_seed = report.spec, SEED_SPLITS[config.split][0]
         return [
-            self.task(spec, manifest.module, candidate, level, seed, seed - first_seed)
+            self.task(spec, manifest.module, candidate, level, seed, seed - first_seed, progress=config.progress)
             for level in sorted(levels)
             for seed in range(first_seed, first_seed + config.seeds_per_level)
         ]
 
     def task(
-        self, spec: FamilySpec, module: str, candidate: Path, level: int, seed: int, index: int, public: str = "public"
+        self,
+        spec: FamilySpec,
+        module: str,
+        candidate: Path,
+        level: int,
+        seed: int,
+        index: int,
+        public: str = "public",
+        progress: Path | None = None,
     ) -> WorkshopTask:
         config = self.config
         task_id = f"{spec.id}-l{level}-s{seed}"
@@ -410,7 +442,7 @@ class WorkshopTaskset(vf.Taskset[WorkshopTask, WorkshopTasksetConfig]):
                 time_scale=config.time_scale,
                 rehearsal_seeds=rehearsal_seeds(level, index, config.rehearsals),
                 public=public,
-                progress=config.progress and str(config.progress.resolve()),
+                progress=progress and str(progress.resolve()),
                 partial_credit=config.partial_credit,
                 budget=budget,
             ),

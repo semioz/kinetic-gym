@@ -26,7 +26,7 @@ from verifiers.v1.harnesses.prime_agent.harness import LIFECYCLE_META_NAMESPACE,
 from verifiers.v1.runtimes import DockerConfig, PrimeConfig, RuntimeConfig
 from verifiers.v1.utils.aio import run_shielded
 from verifiers.v1.utils.artifacts import MAX_ARTIFACT_BYTES, Artifact, collect, restore
-from verifiers.v1.utils.interrupt import install_interrupt
+from verifiers.v1.utils.interrupt import run_interruptible
 
 from kinetic_gym.family import FamilyManifest, FamilySpec
 from kinetic_gym.qualify import SIM_IMAGE, QualifyConfig, Report, directory_sha256, load_report, qualify
@@ -136,7 +136,7 @@ def schemas(foundation):
 
 class WorkshopAgentConfig(vf.AgentConfig):
     model: str = Field(default="openai/gpt-5-mini", min_length=1)
-    harness: vf.HarnessConfig | None = PrimeAgentHarnessConfig(id="prime-agent")
+    harness: vf.HarnessConfig | None = PrimeAgentHarnessConfig(id="prime-agent", api="openai-completions")
     # The prepared simulator image already has MuJoCo, Filament, Xvfb and ffmpeg; any CPU image works.
     runtime: RuntimeConfig = PrimeConfig(image=SIM_IMAGE, workdir="/app", cpu=2, memory=4, disk=10)
     sampling: SamplingConfig | None = SamplingConfig(reasoning_effort="medium", max_tokens=8192)
@@ -151,7 +151,7 @@ class RoleAgent(Structured):
     model: str | None = Field(default=None, min_length=1)
     sampling: SamplingConfig | None = None
     harness: PrimeAgentHarnessConfig | None = None
-    """E.g. dialect = "anthropic_messages" for Claude roles: only that dialect sends prompt-cache markers here."""
+    """E.g. api = "anthropic-messages" for Claude roles: only that API sends prompt-cache markers here."""
     timeout: TimeoutConfig | None = None
     """E.g. a shorter Adversary rollout, so the gate and Inspector still fit in timeout_s."""
 
@@ -1154,8 +1154,7 @@ def main():
         print(json.dumps(plan(config), indent=2))
         return
     output = config.output_dir / (time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + uuid.uuid4().hex[:8])
-    install_interrupt()
-    report = asyncio.run(run_workshop(config, output))
+    report = run_interruptible(run_workshop(config, output))
     print(json.dumps({"output_dir": str(output), "status": report.status, "qualified": report.qualified}))
     if report.status != "reviewed":
         raise SystemExit(2)
