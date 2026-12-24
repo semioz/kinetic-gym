@@ -17,6 +17,7 @@ from pathlib import Path, PurePosixPath
 from typing import Literal
 
 import verifiers.v1 as vf
+from PIL import Image, ImageOps
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, field_validator, model_validator
 from pydantic_config import cli
 from verifiers.v1.configs.agent import TimeoutConfig
@@ -39,7 +40,10 @@ CANDIDATE = WORKSPACE + "/candidate"
 INSPECTION = WORKSPACE + "/inspection"
 ADVERSARY = WORKSPACE + "/adversary"
 VIDEOS = WORKSPACE + "/videos"
+ASSETS = WORKSPACE + "/assets"
+MAX_PHOTO_SIDE = 1568  # px; vision models downscale anything larger
 MAX_WORKSPACE_BYTES = 128 * 1024 * 1024
+MAX_ASSETS_BYTES = 32 * 1024 * 1024
 SNAPSHOT_EVERY_S = 15 * 60
 logger = logging.getLogger(__name__)
 CHECKS = ("physics", "evidence", "integration", "boundaries")
@@ -47,6 +51,39 @@ Foundation = Literal["panda", "mujoco"]
 Robot = Literal["franka_emika_panda", "unitree_g1"]
 Role = Literal["architect", "adversary", "inspector"]
 ROLES: tuple[Role, ...] = ("architect", "adversary", "inspector")
+
+
+def load_photo(path: Path) -> bytes:
+    """Re-encode a photo as a bounded upright JPEG. This also drops its metadata, which can hold a location."""
+    with Image.open(path) as source:
+        photo = ImageOps.exif_transpose(source).convert("RGB")
+    photo.thumbnail((MAX_PHOTO_SIDE, MAX_PHOTO_SIDE))
+    photo.info.clear()
+    buffer = io.BytesIO()
+    photo.save(buffer, "JPEG", quality=92)
+    return buffer.getvalue()
+
+
+def load_assets(directory: Path) -> bytes:
+    """Pack a directory of licensed models as a reproducible archive of the workspace's assets directory."""
+    if not directory.is_dir():
+        raise ValueError(f"assets is not a directory: {directory}")
+    paths = sorted(path for path in directory.rglob("*") if not path.name.startswith("."))
+    if any(path.is_symlink() for path in paths):
+        raise ValueError("assets must not contain symlinks")
+    paths = [path for path in paths if path.is_file()]
+    if not any(path.parent == directory and path.name.upper().startswith("LICENSE") for path in paths):
+        raise ValueError("assets needs a LICENSE file naming each model's source, author and license")
+    if sum(path.stat().st_size for path in paths) > MAX_ASSETS_BYTES:
+        raise ValueError(f"assets exceeds {MAX_ASSETS_BYTES // 1024**2} MB")
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:") as archive:
+        for path in paths:
+            content = path.read_bytes()
+            entry = tarfile.TarInfo(f"{ASSETS.lstrip('/')}/{path.relative_to(directory).as_posix()}")
+            entry.size = len(content)
+            archive.addfile(entry, io.BytesIO(content))
+    return buffer.getvalue()
 
 
 class Structured(BaseModel):
@@ -158,6 +195,12 @@ class RoleAgent(Structured):
 
 class WorkshopConfig(Structured):
     request: str = Field(min_length=1, max_length=32_000)
+    goal: str | None = Field(default=None, min_length=1, max_length=4000)
+    """The job the robot should do, in a sentence or two. Without it the Architect chooses one from the request."""
+    photo: Path | None = Field(default=None, strict=False)
+    """A photo of a real setup to model the family on; every role finds it in its workspace."""
+    assets: Path | None = Field(default=None, strict=False)
+    """A directory of ready-made models, with a LICENSE file, that the Architect may build the scene from."""
     foundation: Foundation = "panda"
     execute: bool = False
     output_dir: Path = Field(default=Path("outputs/workshop"), strict=False)
@@ -178,6 +221,13 @@ class WorkshopConfig(Structured):
     agent: WorkshopAgentConfig = WorkshopAgentConfig()
     roles: dict[Role, RoleAgent] = Field(default_factory=dict)
     """Optional overrides, e.g. a stronger Architect and a reward-hacking-prone Adversary."""
+
+    @property
+    def brief(self) -> str:
+        """The request as the roles see it."""
+        if self.goal is None:
+            return self.request
+        return f"{self.request.rstrip()}\n\nThe robot's job is decided; do not choose another one: {self.goal}\n"
 
     def role_agent(self, role: Role) -> WorkshopAgentConfig:
         override = self.roles.get(role)
@@ -214,6 +264,14 @@ class WorkshopConfig(Structured):
     def bounded_container_work(self):
         if self.robots and self.foundation != "mujoco":
             raise ValueError("robots are provided only by the mujoco foundation; the panda foundation already has one")
+        if self.photo is not None:
+            if self.foundation != "mujoco":
+                raise ValueError("photo needs the mujoco foundation; the panda foundation fixes the scene's robot")
+            load_photo(self.photo)
+        if self.assets is not None:
+            if self.foundation != "mujoco":
+                raise ValueError("assets needs the mujoco foundation")
+            load_assets(self.assets)
         agent = self.agent
         if not isinstance(agent.runtime, (DockerConfig, PrimeConfig)) or agent.runtime.gpu is not None:
             raise ValueError(
@@ -301,6 +359,8 @@ class WorkspaceData(vf.TaskData):
     request: str
     foundation: Foundation = "panda"
     robots: list[Robot] = Field(default_factory=list)
+    photo: str | None = None
+    assets: str | None = None
     snapshot: str | None = Field(default=None, max_length=2 * MAX_WORKSPACE_BYTES)
     research: ResearchReport | None = None
 
@@ -339,8 +399,15 @@ class WorkspaceTask(vf.Task[WorkspaceData]):
             raise RuntimeError("Cannot prepare Workshop directories: " + result.stderr[-1000:])
         await runtime.write(WORKSPACE + "/request.json", json.dumps({"request": self.data.request}).encode())
         await runtime.write(
-            WORKSPACE + "/contract.txt", prompts.contract(self.data.foundation, self.data.robots).encode()
+            WORKSPACE + "/contract.txt",
+            prompts.contract(
+                self.data.foundation, self.data.robots, self.data.photo is not None, self.data.assets is not None
+            ).encode(),
         )
+        if self.data.photo is not None:
+            await runtime.write(WORKSPACE + "/photo.jpg", base64.b64decode(self.data.photo, validate=True))
+        if self.data.assets is not None:
+            await restore(runtime, {ASSETS: base64.b64decode(self.data.assets, validate=True)})
         await runtime.write(WORKSPACE + "/phase.txt", self.data.prompt_text.encode())
         for name, model in schemas(self.data.foundation).items():
             await runtime.write(WORKSPACE + f"/schemas/{name}.json", json.dumps(model.model_json_schema()).encode())
@@ -499,6 +566,9 @@ async def _workspace(agent, task, output, name, report, *, checkpoint=None):
                                 "videos",
                                 "node_modules",
                                 ".git",
+                                # Setup writes these again on resume.
+                                WORKSPACE.lstrip("/") + "/foundation/robots",
+                                ASSETS.lstrip("/"),
                             ],
                             required=False,
                         )
@@ -563,7 +633,9 @@ def plan(config):
     return {
         "execute": config.execute,
         "roles": ["Architect", "Adversary", "Gate", "Inspector"] if gated else ["Architect", "Inspector"],
-        "request": config.request,
+        "request": config.brief,
+        "photo_sha256": None if config.photo is None else hashlib.sha256(load_photo(config.photo)).hexdigest(),
+        "assets_sha256": None if config.assets is None else hashlib.sha256(load_assets(config.assets)).hexdigest(),
         "foundation": config.foundation,
         "robots": config.robots,
         "task_physics_supplied": config.foundation == "panda",
@@ -597,11 +669,11 @@ def plan(config):
 
 def phase_prompts(config):
     """Contract and Architect prompts, with the manifest schema of the selected foundation."""
-    contract = prompts.contract(config.foundation, config.robots)
+    contract = prompts.contract(config.foundation, config.robots, config.photo is not None, config.assets is not None)
     manifest = json.dumps(schemas(config.foundation)["manifest"].model_json_schema())
     research = prompts.RESEARCH.format(
         contract=contract,
-        request=json.dumps(config.request),
+        request=json.dumps(config.brief),
         research_schema=json.dumps(ResearchReport.model_json_schema()),
         manifest_schema=manifest,
     )
@@ -615,9 +687,11 @@ def _task(config, name, prompt, snapshot=None, *, research=None, budget=None):
             name=name,
             prompt=prompt,
             workdir="/app",
-            request=config.request,
+            request=config.brief,
             foundation=config.foundation,
             robots=config.robots,
+            photo=None if config.photo is None else base64.b64encode(load_photo(config.photo)).decode(),
+            assets=None if config.assets is None else base64.b64encode(load_assets(config.assets)).decode(),
             snapshot=None if snapshot is None else base64.b64encode(snapshot).decode(),
             research=research,
         )
@@ -831,12 +905,24 @@ async def _phase(interaction, read_result, message=None, *, restart=None):
 def _checkpoint(config):
     source = config.resume_from
     previous = json.loads((source / "plan.json").read_text())
-    for key in ("request", "foundation", "model", "robots"):
-        # The checkpoint is the Architect's workspace, so only its model must match.
-        expected = config.role_agent("architect").model if key == "model" else getattr(config, key)
+    # The checkpoint is the Architect's workspace, so only its model must match.
+    current = {
+        "request": config.brief,
+        "foundation": config.foundation,
+        "model": config.role_agent("architect").model,
+        "robots": config.robots,
+    }
+    for key, expected in current.items():
         # Plans written before robots existed prepared none.
         if previous.get(key, []) != expected:
             raise ValueError("Checkpoint does not match the current " + key)
+    # Plans written before photos existed had none.
+    planned = plan(config)
+    if previous.get("photo_sha256") != planned["photo_sha256"]:
+        raise ValueError("Checkpoint does not match the current photo")
+    # Assets can be added to a build that had none, but not swapped or dropped under a scene that may use them.
+    if previous.get("assets_sha256") not in (None, planned["assets_sha256"]):
+        raise ValueError("Checkpoint does not match the current assets")
     path = source / "architect-workspace.tar"
     if path.stat().st_size > MAX_WORKSPACE_BYTES:
         raise ValueError("Checkpoint exceeds the workspace artifact limit")
@@ -909,6 +995,8 @@ async def run_workshop(config, output, *, research: ResearchReport | None = None
 
     save(output / "plan.json", {**plan(config), "research_resumed": research is not None})
     save(output / "run.json", report)
+    if config.photo is not None:
+        (output / "photo.jpg").write_bytes(load_photo(config.photo))
     contract, research_prompt, build_prompt = phase_prompts(config)
     if research is None:
         initial_prompt = research_prompt
@@ -995,7 +1083,7 @@ async def run_workshop(config, output, *, research: ResearchReport | None = None
         save(output / "run.json", report)
         prompt = prompts.INSPECT.format(
             contract=contract,
-            request=json.dumps(config.request),
+            request=json.dumps(config.brief),
             inspection_schema=json.dumps(InspectionReport.model_json_schema()),
         )
         gate_summary = None if gate is None else {**gate.model_dump(mode="json"), "qualified": gate.qualified}
@@ -1142,7 +1230,9 @@ async def run_workshop(config, output, *, research: ResearchReport | None = None
             await asyncio.gather(observer, return_exceptions=True)
             save(output / "usage.json", budget.summary())
         for index, trace in enumerate(traces, 1):
-            (output / f"trace-{index}.json").write_text(trace.model_dump_json(exclude={"task": {"data": {"snapshot"}}}))
+            (output / f"trace-{index}.json").write_text(
+                trace.model_dump_json(exclude={"task": {"data": {"snapshot", "assets"}}})
+            )
         report.ended_at = time.time()
         save(output / "run.json", report)
     return report

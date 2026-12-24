@@ -5,6 +5,7 @@ description = "Experimental request-driven MuJoCo task generation for Kinetic Gy
 requires-python = ">=3.12,<3.14"
 dependencies = [
     "kinetic-gym==0.1.0",
+    "pillow>=12.2.0",
     "verifiers>=0.5.2,<0.6",
 ]
 
