@@ -66,6 +66,8 @@ This only prints the plan; `--execute` starts billable inference and Prime sandb
 
 `roles.architect`, `roles.adversary` and `roles.inspector` set the model and harness per role, and `budget_usd` caps model spend across a build. Family configs for [conveyor](configs/workshop-conveyor.toml), [pinball](configs/workshop-pinball.toml), [marble maze](configs/workshop-marble-maze.toml), [humanoid](configs/workshop-humanoid-step-catch.toml) and [crane](configs/workshop-swinging-crane-hook.toml) are in `configs/`.
 
+`photo` models a family on a picture of a real setup ([`workshop-photo.toml`](configs/workshop-photo.toml)): `kinetic-workshop @ configs/workshop-photo.toml --photo PATH`. Add `--goal "..."` to say what the robot should do; otherwise the Architect picks a job it sees in the photo. Workshop re-encodes it without metadata and puts it in every role's workspace. The Architect records what it read off the photo and what it assumed, since a photo shows no masses, friction or speeds, and the Inspector checks that the setup is recognizable in the scene. `assets` (`--assets DIR`) hands the Architect ready-made models to build the scene from: at most 32 MB, in formats MuJoCo loads (OBJ, STL), with a `LICENSE` file naming their sources, authors and licenses. They are used for visuals; simple geometry carries contact and mass. The result is a family modelled on the photo, not a calibrated copy of the setup. No family has been built this way yet.
+
 Run a build on a Prime coordinator VM so it doesn't depend on your machine staying up:
 
 ```sh
