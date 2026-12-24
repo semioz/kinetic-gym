@@ -34,6 +34,12 @@ Replay chosen episodes as 1280x720 videos from their logged actions:
 uv run --no-sync python scripts/replay.py outputs/kinetic-gym/eval/<run-directory> <task-id> [<task-id> ...]
 ```
 
+## Train
+
+`env.taskset.release.families = ["conveyor"]` loads a subset of the published families. `env.taskset.partial_credit` gives failed episodes `partial_credit * progress` so a model that solves nothing yet still gets a signal; it is for training only, never for benchmark numbers. Conveyor is the only published family with a progress function so far ([`kinetic_gym/progress`](kinetic_gym/progress/)).
+
+For a text-only model, set `env.agent.harness = { id = "kinetic-gym", model_input = ["text"] }`: it is prime-agent, but sends the model no images and tells it that it can't view them.
+
 ## Episodes
 
 The agent gets `robot.py` (`spec()`, `state()`, `image(camera)`, `act(action)`, `start()`) and `run_controller.py`, which calls its `act(obs)` from `solution.py` every control period. The scene is frozen until `start()`; after that physics runs whether or not the agent acts, and there is one scored episode. With `rehearsals = N`, the agent can first run its controller on up to N practice seeds of the same level and see each verdict, never the hidden parameters. If the session ends before the scored episode starts, the owner runs the agent's last `solution.py` once.

@@ -3,6 +3,7 @@
 import argparse
 import json
 from collections import Counter
+from collections.abc import Iterable
 from math import comb
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from verifiers.v1.configs.scoring import resolve_scoring
 from verifiers.v1.episode import WireEpisode
 from verifiers.v1.trace import WireTrace
 from verifiers.v1.utils.loaders import load_environment
-from verifiers.v1.utils.trace_store import read_episodes, type_adapter
+from verifiers.v1.utils.trace_store import TRACES_FILE, type_adapter
 
 IDENTITY = ("family", "level", "seed", "module")
 INFRASTRUCTURE = ("ProviderError", "SandboxError")
@@ -80,11 +81,22 @@ def aggregate(rows: list[RolloutSummary], ks: list[int]) -> RolloutSummary:
     return total
 
 
+def _episodes(records: Iterable[dict]) -> list[WireEpisode]:
+    trace = type_adapter(WireTrace)
+    episodes = []
+    for record in records:
+        episode = WireEpisode.model_validate({**record, "traces": []})
+        episode.traces = [trace.validate_python(item) for item in record.get("traces", [])]
+        episodes.append(episode)
+    return episodes
+
+
 def load_run(directory: Path) -> tuple[RunnerConfig, list[WireEpisode]]:
     """The run config and episodes of a vf-run or a prime-rl `eval` run directory."""
     run = directory / CONFIG_DIR / RESOLVED_DIR / "run.json"
     if run.is_file():
-        return RunnerConfig.model_validate_json(run.read_text()), read_episodes(directory, WireTrace)
+        records = map(json.loads, (directory / TRACES_FILE).read_bytes().splitlines())
+        return RunnerConfig.model_validate_json(run.read_text()), _episodes(records)
     # prime-rl: resolved configs per attempt, episodes in the file monitor's chunked trace stream.
     from prime_rl.eval.resume import read_records
     from prime_rl.monitors.file.traces import get_trace_stream
@@ -105,13 +117,7 @@ def load_run(directory: Path) -> tuple[RunnerConfig, list[WireEpisode]]:
             "select": source.get("select") or eval_config["select"],
         }
     )
-    trace = type_adapter(WireTrace)
-    episodes = []
-    for record in read_records(get_trace_stream(directory)):
-        episode = WireEpisode.model_validate({**record, "traces": []})
-        episode.traces = [trace.validate_python(item) for item in record.get("traces", [])]
-        episodes.append(episode)
-    return config, episodes
+    return config, _episodes(read_records(get_trace_stream(directory)))
 
 
 def report_run(directory: Path, *, ks: list[int] | None = None) -> EvaluationReport:

@@ -42,7 +42,7 @@ budget = { turns = 100, tokens = 600000, minutes = 30 }
 [source.env.agent]
 max_turns = 100
 max_total_tokens = 600000
-harness.id = "prime-agent"
+harness = { id = "prime-agent", api = "openai-completions" }
 runtime = { type = "prime", cpu = 4, memory = 8, disk = 10, idle_timeout = 600, workdir = "/app" }
 timeout = { setup = 600, rollout = 1800, finalize = 360, scoring = 60 }
 retries.max_retries = 0

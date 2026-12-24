@@ -6,7 +6,7 @@ readme = "README.md"
 tags = ["robotics", "embodied", "coding", "mujoco", "sandbox", "eval", "train"]
 requires-python = ">=3.12,<3.14"
 dependencies = [
-    "verifiers>=0.4.1,<0.5",
+    "verifiers>=0.5.2,<0.6",
     "prime-sandboxes>=0.5.0,<0.6",
     "pillow>=12.2.0",
     "pyyaml>=6.0",
