@@ -198,6 +198,11 @@ when changing code. Finish the original requirements and the installable candida
 
 """
 
+ASSETS_ADDED = """The models under /app/workshop/assets were supplied after the restored work was done. Replace the simple geometry
+that stands in for the objects they show, adjust the collision geometry to match, and render the result before anything else.
+
+"""
+
 BUILD = """Now implement the candidate from your saved research.json and the original request. Follow the environment contract.
 Read /app/workshop/request.json and /app/workshop/research.json first. The saved plan is a proposal, not validated physics;
 verify and correct its assumptions with your own probes.

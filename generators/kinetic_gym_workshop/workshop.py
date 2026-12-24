@@ -974,11 +974,14 @@ async def run_workshop(config, output, *, research: ResearchReport | None = None
     if research is not None:
         research = ResearchReport.model_validate(research)
     checkpoint = None
+    assets_added = False
     if config.resume_from is not None:
         restored_research, checkpoint = _checkpoint(config)
         if research is not None and research != restored_research:
             raise ValueError("Provided research differs from the saved checkpoint")
         research = restored_research
+        previous = json.loads((config.resume_from / "plan.json").read_text())
+        assets_added = config.assets is not None and previous.get("assets_sha256") is None
     output.mkdir(parents=True, exist_ok=False)
     report = RunState(status="building", started_at=time.time())
     traces = []
@@ -1004,7 +1007,7 @@ async def run_workshop(config, output, *, research: ResearchReport | None = None
         initial_prompt = build_prompt
         save(output / "research.json", research)
     if checkpoint is not None:
-        initial_prompt = prompts.RESUME + initial_prompt
+        initial_prompt = prompts.RESUME + (prompts.ASSETS_ADDED if assets_added else "") + initial_prompt
         save(
             output / "resume.json",
             {
@@ -1152,7 +1155,9 @@ async def run_workshop(config, output, *, research: ResearchReport | None = None
                         resume_message = initial_prompt + "\n\n" + _phase_feedback(error)
                     else:
                         save(output / "resume-check.json", {"passed": True})
-                        ready_for_inspection = True
+                        # A candidate built before the assets were supplied still has to use them.
+                        ready_for_inspection = not assets_added
+                        resume_message = initial_prompt if assets_added else None
 
                 async def restart_architect():
                     nonlocal interaction
