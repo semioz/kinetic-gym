@@ -48,6 +48,14 @@ Each episode runs on its own Prime VM. The simulator, hidden parameters and admi
 
 All runs use `prime/semih/kinetic-gym.x86.workshop-sim:v4`, built from [`scripts/images/workshop-sim`](scripts/images/workshop-sim/Dockerfile) (MuJoCo 4, Filament on CPU Mesa/Xvfb, ffmpeg, Docker). The registry row behind the reported results is pinned as `SIM_IMAGE_*` in `kinetic_gym/qualify.py`.
 
+## Families in progress
+
+[`families/station-hop`](families/station-hop) is a new family that is not part of the published release yet: a Unitree G1 pulls itself off a pair of handrails in a space station, coasts in zero gravity and has to catch the next pair. The eight levels are a single hop, a staggered and shifted pair, a drifting start, three hops in a row, a pack of unknown mass, a moving tray in the way, a one-handed catch and a combination. The owner gate has not run on it. Like the published families it comes without its reference controller. Fetch the robot model (MuJoCo Menagerie, BSD-3-Clause) before loading it:
+
+```sh
+python families/station-hop/fetch_robot.py
+```
+
 ## Workshop
 
 Workshop generates new task families. It lives in [`generators/`](generators/), separate from the environment package:
