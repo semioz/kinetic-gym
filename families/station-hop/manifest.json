@@ -1,0 +1,20 @@
+{
+  "engine": "mujoco",
+  "foundation": "mujoco",
+  "module": "station_hop",
+  "reference_policy": "reference.py",
+  "action_interface": "built_in_controller",
+  "action_interface_notes": "Nine numbers every 20 ms: a palm target in body coordinates and a grip stroke for each hand, and one hip angle for both legs. A built-in controller rate-limits the targets, solves the arm joints by damped least squares in the body frame and drives them as torque-limited springs. It has no knowledge of the rails or of the body's motion in the cabin.",
+  "sources": [
+    "Unitree G1 with three-finger hands: MuJoCo Menagerie unitree_g1/g1_with_hands.xml (BSD-3-Clause).",
+    "Astrobee self-toss experiments between ISS handrails (Kwok-Choon et al., Frontiers in Robotics and AI, 2022) as motivation.",
+    "MuJoCo documentation: actuators, contacts, cameras."
+  ],
+  "limitations": [
+    "The module, its racks and the rails are fictional and use round dimensions.",
+    "Finger, wrist and arm torque limits are rounded values, not measured motor data.",
+    "There is no air drag or cabin airflow.",
+    "The robot is drawn from simplified copies of its meshes; collision shapes and inertias are the originals.",
+    "The waist and the leg joints other than hip pitch hold a fixed pose."
+  ]
+}
