@@ -15,11 +15,13 @@ FLIGHT = np.array(
 )  # pelvis axes in the world when flying straight: head +x, chest down
 
 LEVELS = {
-    1: dict(x=(1.2, 2.6), z=0.24, y=(0.43, 0.55), stagger=0.10),
+    1: dict(x=(1.2, 2.7), z=0.24, y=(0.43, 0.54), stagger=0.10, shift=(0.0, 0.08)),
     2: dict(x=(1.2, 2.0), z=0.16, y=(0.43, 0.50), stagger=0.18, least=0.12, shift=(0.05, 0.11)),
-    3: dict(x=(1.2, 2.5), z=0.18, y=(0.43, 0.55), stagger=0.10, drift=(0.16, 0.32), spin=(16.0, 32.0)),
-    4: dict(x=(0.95, 1.2), z=0.10, y=(0.44, 0.54), stagger=0.0, shift=(0.0, 0.04), steps=2),
-    5: dict(x=(1.2, 2.6), z=0.22, y=(0.43, 0.55), stagger=0.10, shift=(0.0, 0.08), cargo=(8.0, 22.0)),
+    3: dict(
+        x=(1.2, 2.5), z=0.20, y=(0.43, 0.52), stagger=0.10, shift=(0.05, 0.09), drift=(0.12, 0.24), spin=(12.0, 24.0)
+    ),
+    4: dict(x=(0.95, 1.2), z=0.11, y=(0.43, 0.50), stagger=0.0, shift=(0.02, 0.06), steps=2),
+    5: dict(x=(1.2, 2.6), z=0.22, y=(0.43, 0.52), stagger=0.10, shift=(0.0, 0.08), cargo=(8.0, 22.0)),
     6: dict(
         x=(2.0, 2.7),
         z=0.20,
@@ -30,16 +32,16 @@ LEVELS = {
         dwell=(8.5, 9.8),
         travel=(2.0, 3.0),
     ),
-    7: dict(x=(1.2, 2.7), z=0.22, y=(0.43, 0.55), stagger=0.0, single=True),
+    7: dict(x=(1.2, 3.0), z=0.26, y=(0.43, 0.55), stagger=0.0, single=True),
     8: dict(
-        x=(2.0, 2.5),
-        z=0.12,
-        y=(0.43, 0.52),
+        x=(1.9, 2.6),
+        z=0.14,
+        y=(0.43, 0.50),
         stagger=0.0,
         shift=(0.05, 0.09),
-        cargo=(8.0, 16.0),
-        drift=(0.10, 0.20),
-        spin=(10.0, 20.0),
+        cargo=(8.0, 14.0),
+        drift=(0.08, 0.16),
+        spin=(8.0, 16.0),
         tray=(0.75, 0.90),
         dwell=(6.3, 7.6),
         travel=(2.0, 3.0),
@@ -177,7 +179,7 @@ def instruction(params):
     if "steps" in cfg:
         near, far = cfg["x"]
         return (
-            f"Three yellow pairs follow each other along +x, each {near:g} to {far:g} m further than the pair before it, all with s=0, d between {cfg['y'][0]:g} and {cfg['y'][1]:g} and up to {cfg['z']:g} m above or below the blue rails. Each pair is shifted sideways on its own by up to {cfg['shift'][1]:g} m, left or right, so its rails are at y=c+-d with that shift c. "
+            f"Three yellow pairs follow each other along +x, each {near:g} to {far:g} m further than the pair before it, all with s=0, d between {cfg['y'][0]:g} and {cfg['y'][1]:g} and up to {cfg['z']:g} m above or below the blue rails. Each pair is shifted sideways on its own by {cfg['shift'][0]:g} to {cfg['shift'][1]:g} m, left or right, so its rails are at y=c+-d with that shift c. "
             f"Hop from pair to pair and hold each of them with both hands before you go on; a skipped pair fails. Stop at the third. {SUCCESS}"
         ).replace("every yellow rail", "each rail of the third yellow pair")
     return (
