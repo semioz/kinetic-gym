@@ -4,7 +4,7 @@ Coding agents write their own controllers for robots from RGB cameras and sensor
 
 <img width="1653" height="931" alt="ss 2026-12-06 at 17 25 01" src="https://github.com/user-attachments/assets/f429fd1b-6872-4571-9e1f-1ba569ed4737" />
 
-Task families are built by agents in Workshop and accepted level by level by a model-free owner gate. The published release has six families with eight levels each, on Hugging Face at [`semioz/kinetic-gym-tasks`](https://huggingface.co/datasets/semioz/kinetic-gym-tasks). The newest, `station-hop`, has a Unitree G1 hop between handrails in a zero-gravity space station; it was built outside Workshop and passed the same gate. The blog's results cover the first five families, at revision `f79b0252b402f9cd737a6ccfd63357b97d7e6a1b`.
+Task families are built by agents in Workshop and accepted level by level by a model-free owner gate. The published release has six families with eight levels each, on Hugging Face at [`semioz/kinetic-gym-tasks`](https://huggingface.co/datasets/semioz/kinetic-gym-tasks). The newest, `station-hop`, has a Unitree G1 hop between handrails in a zero-gravity space station; it passed the same gate. The blog's results cover the first five families, at revision `f79b0252b402f9cd737a6ccfd63357b97d7e6a1b`.
 
 Blog posts: [KineticGym](https://semioz.com/blog/kinetic-gym/) (results) and [Workshop](https://semioz.com/blog/kinetic-gym-workshop/) (how the families are built).
 
