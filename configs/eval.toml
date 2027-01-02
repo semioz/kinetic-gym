@@ -32,8 +32,8 @@ name = "kinetic-gym"
 
 [source.env.taskset]
 id = "kinetic-gym"
-# The published benchmark: all 56 levels of the seven families from this Hugging Face dataset commit.
-release = { revision = "07e8a3c1c16b1d1144207ad836433936889bfaed" }
+# The published benchmark: all 64 levels of the eight families from this Hugging Face dataset commit.
+release = { revision = "77111d319124c8b8d011f08b58c5199bcdfb2025" }
 split = "test"
 seeds_per_level = 4
 rehearsals = 3

@@ -13,7 +13,7 @@ from .qualify import directory_sha256
 
 REPO = "semioz/kinetic-gym-tasks"
 # The published benchmark, loaded when a config names no other task source.
-REVISION = "07e8a3c1c16b1d1144207ad836433936889bfaed"
+REVISION = "77111d319124c8b8d011f08b58c5199bcdfb2025"
 
 
 def runtime_file(path: str, module: str) -> bool:

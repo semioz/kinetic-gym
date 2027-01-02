@@ -4,7 +4,7 @@ Coding agents write their own controllers for robots from RGB cameras and sensor
 
 <img width="1653" height="931" alt="ss 2026-12-06 at 17 25 01" src="https://github.com/user-attachments/assets/f429fd1b-6872-4571-9e1f-1ba569ed4737" />
 
-Task families are built by agents in Workshop and accepted level by level by a model-free owner gate. The published release has seven families with eight levels each, on Hugging Face at [`semioz/kinetic-gym-tasks`](https://huggingface.co/datasets/semioz/kinetic-gym-tasks). The two newest passed the same gate: in `station-hop` a Unitree G1 hops between handrails in a zero-gravity space station, and in `fire-hose` a Unitree B2 robot dog puts out a warehouse fire with a water jet that pushes it back. The blog's results cover the first five families, at revision `f79b0252b402f9cd737a6ccfd63357b97d7e6a1b`.
+Task families are built by agents in Workshop and accepted level by level by a model-free owner gate. The published release has eight families with eight levels each, on Hugging Face at [`semioz/kinetic-gym-tasks`](https://huggingface.co/datasets/semioz/kinetic-gym-tasks). The three newest passed the same gate: in `station-hop` a Unitree G1 hops between handrails in a zero-gravity space station, in `fire-hose` a Unitree B2 robot dog puts out a warehouse fire with a water jet that pushes it back, and in `dex-drill` a Unitree Dex5-S robot hand drives wood screws with a cordless drill that twists back in its grip. The blog's results cover the first five families, at revision `f79b0252b402f9cd737a6ccfd63357b97d7e6a1b`.
 
 Blog posts: [KineticGym](https://semioz.com/blog/kinetic-gym/) (results) and [Workshop](https://semioz.com/blog/kinetic-gym-workshop/) (how the families are built).
 
